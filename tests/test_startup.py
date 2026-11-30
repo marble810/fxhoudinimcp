@@ -14,14 +14,15 @@ sys.path.insert(
     os.path.join(os.path.dirname(__file__), "..", "houdini", "scripts", "python"),
 )
 
-from fxhoudinimcp_server import startup  # noqa: E402
+from fxhoudinimcp_server import settings, startup  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
-def reset_startup_state(monkeypatch):
+def reset_startup_state(monkeypatch, tmp_path):
     monkeypatch.setattr(startup, "_server_started", False)
     monkeypatch.setattr(startup, "_starting", False)
-    monkeypatch.setattr(startup, "_port", 8100)
+    monkeypatch.setattr(startup, "_port", settings.DEFAULT_PORT)
+    monkeypatch.setattr(settings, "user_settings_path", lambda: tmp_path / "settings.json")
 
 
 def test_wait_for_current_process_health_accepts_current_pid(monkeypatch):
@@ -214,3 +215,21 @@ def test_raises_when_every_port_is_taken():
 def test_search_range_is_bounded():
     """Each failed probe costs a request, so the range must stay small."""
     assert 4 <= startup._PORT_SEARCH_RANGE <= 64
+
+
+def test_default_port_is_a_high_non_ephemeral_port():
+    """8100 collided often; the replacement stays below ephemeral ranges."""
+    assert settings.DEFAULT_PORT == 28100
+    assert 10000 < settings.DEFAULT_PORT < 32768
+
+
+def test_environment_port_is_used_without_a_saved_setting(monkeypatch):
+    monkeypatch.setenv("FXHOUDINIMCP_PORT", "29222")
+    assert settings.configured_port("FXHOUDINIMCP_PORT") == 29222
+
+
+def test_ui_saved_port_wins_over_the_package_environment(monkeypatch):
+    monkeypatch.setenv("FXHOUDINIMCP_PORT", "29222")
+    settings.save_port(29333)
+    assert settings.configured_port("FXHOUDINIMCP_PORT") == 29333
+    assert startup.configured_port() == 29333

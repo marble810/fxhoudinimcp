@@ -57,6 +57,8 @@ import fxhoudinimcp_server.startup as mcp
 # one: a second Houdini moves itself to the next free port. Reporting the
 # configured port here would describe the wrong session.
 port = mcp.get_port()
+scan_base = mcp.configured_port()
+scan_end = scan_base + 15
 
 # What to recommend, and what to put on the clipboard.
 #
@@ -82,11 +84,10 @@ if not mcp.is_running():
         "The server is NOT running yet. Use MCP > Start Server first, or a",
         "client will have nothing to connect to.",
     ]
-elif port != 8100:
+elif port != scan_base:
     summary += [
         "",
-        f"Note it is on {port}, not the default 8100, because another Houdini",
-        "was already serving.",
+        f"Note it is on {port}, while the configured scan starts at {scan_base}.",
     ]
 
 summary += [
@@ -147,17 +148,18 @@ details = [
     "The README's 'Installing by hand' lists where each file is.",
 ]
 
-if port != 8100:
+if port != scan_base:
     details += [
         "",
         "",
         f"ABOUT PORT {port}",
         "",
-        f"This session moved to {port} because another Houdini already held 8100.",
-        "The client scans 8100-8115 and takes the lowest that answers, so it will",
-        "find a session on its own. To reach THIS one specifically, set",
-        f"HOUDINI_PORT={port} in the client's environment, keeping in mind that",
-        "pinning it switches the scan off.",
+        f"This session serves on {port}, while the configured scan starts at {scan_base}.",
+        "That usually means another Houdini already held the base port, or the",
+        "port setting changed after this server started. The client scans",
+        f"{scan_base}-{scan_end} and takes the lowest that answers. To reach THIS",
+        f"one specifically, set HOUDINI_PORT={port} in the client's environment,",
+        "keeping in mind that pinning it switches the scan off.",
     ]
 
 try:
@@ -185,6 +187,24 @@ hou.ui.displayMessage(
 
       <separatorItem/>
 
+      <scriptItem id="fxhoudinimcp_port_settings">
+        <label>Port Settings...</label>
+        <scriptCode><![CDATA[
+import hou
+
+try:
+    from fxhoudinimcp_server import port_settings
+
+    port_settings.show()
+except Exception as exc:
+    hou.ui.displayMessage(
+        f"Could not open the port settings dialog:\n\n{exc}",
+        severity=hou.severityType.Error,
+        title="FXHoudini-MCP",
+    )
+]]></scriptCode>
+      </scriptItem>
+
       <scriptItem id="fxhoudinimcp_status">
         <label>Server Status...</label>
         <scriptCode><![CDATA[
@@ -208,7 +228,7 @@ elif mcp.is_starting():
 else:
     lines = [
         "Status: STOPPED",
-        f"Configured port: {mcp.get_port()}",
+        f"Configured port: {mcp.configured_port()}",
         "",
         "Use MCP > Start Server, or set FXHOUDINIMCP_AUTOSTART=1",
     ]

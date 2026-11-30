@@ -14,7 +14,7 @@ from fxhoudinimcp.tools import session
 
 @pytest.fixture
 def bridge(monkeypatch):
-    bridge = MagicMock(host="localhost", port=8100)
+    bridge = MagicMock(host="localhost", port=28100)
     bridge.retarget = AsyncMock()
     ctx = MagicMock()
     monkeypatch.setattr(session, "_get_bridge", lambda _ctx: bridge)
@@ -32,17 +32,17 @@ def _serving(*ports):
 @pytest.mark.asyncio
 async def test_sessions_mark_the_current_one(bridge, monkeypatch):
     b, _ = bridge
-    monkeypatch.setattr(session, "find_servers", _serving(8100, 8101))
+    monkeypatch.setattr(session, "find_servers", _serving(28100, 28101))
     found = await session.list_sessions(b)
-    assert [(s["port"], s["current"]) for s in found] == [(8100, True), (8101, False)]
+    assert [(s["port"], s["current"]) for s in found] == [(28100, True), (28101, False)]
 
 
 @pytest.mark.asyncio
 async def test_connect_refuses_a_port_nothing_serves_and_names_what_does(bridge, monkeypatch):
     b, ctx = bridge
-    monkeypatch.setattr(session, "find_servers", _serving(8100))
-    with pytest.raises(ValueError, match=r"No Houdini answers on port 8105\. Serving: 8100"):
-        await session.connect_houdini(ctx, 8105)
+    monkeypatch.setattr(session, "find_servers", _serving(28100))
+    with pytest.raises(ValueError, match=r"No Houdini answers on port 28105\. Serving: 28100"):
+        await session.connect_houdini(ctx, 28105)
     b.retarget.assert_not_called()
 
 
@@ -56,14 +56,31 @@ async def test_stop_refuses_a_session_it_did_not_start(bridge):
 @pytest.mark.asyncio
 async def test_stop_goes_back_to_the_previous_session(bridge, monkeypatch):
     b, ctx = bridge
-    b.port = 8101
-    process = MagicMock(pid=81010)
-    session._started[81010] = (process, 8101, 8100)
-    monkeypatch.setattr(session, "find_servers", _serving(8100))
+    b.port = 28101
+    process = MagicMock(pid=281010)
+    session._started[281010] = (process, 28101, 28100)
+    monkeypatch.setattr(session, "find_servers", _serving(28100))
     result = await session.stop_houdini(ctx)
     process.terminate.assert_called_once()
-    b.retarget.assert_awaited_once_with(8100)
-    assert result == {"stopped": 81010, "port": 8101, "reconnected_to": 8100}
+    b.retarget.assert_awaited_once_with(28100)
+    assert result == {"stopped": 281010, "port": 28101, "reconnected_to": 28100}
+
+
+@pytest.mark.asyncio
+async def test_sessions_scan_from_the_ui_saved_port(bridge, monkeypatch):
+    from fxhoudinimcp import user_settings
+
+    seen = []
+
+    async def find(host, base, max_tries=16, timeout=1.0):
+        seen.append(base)
+        return []
+
+    user_settings.save_port(29222)
+    monkeypatch.setattr(session, "find_servers", find)
+
+    assert await session.list_sessions(bridge[0]) == []
+    assert seen == [29222]
 
 
 def test_headless_script_loads_the_plugin_and_the_scene():

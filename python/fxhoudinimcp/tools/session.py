@@ -26,9 +26,13 @@ from fxhoudinimcp.bridge import find_servers
 from fxhoudinimcp.houdini_discovery import find_hython
 from fxhoudinimcp.houdini_package import plugin_path
 from fxhoudinimcp.server import _get_bridge, mcp
+from fxhoudinimcp.user_settings import configured_port
 
-# The plugin's own port search starts here, so the sessions live from here up.
-BASE_PORT = 8100
+
+def base_port() -> int:
+    """The UI-configured base of the plugin's port search range."""
+    return configured_port()
+
 
 # Sessions this server started: pid -> (process, port it serves, port to go back to).
 _started: dict[int, tuple[subprocess.Popen, int, int]] = {}
@@ -36,7 +40,7 @@ _started: dict[int, tuple[subprocess.Popen, int, int]] = {}
 
 async def list_sessions(bridge) -> list[dict[str, Any]]:
     """Every Houdini serving the plugin, the one this server talks to marked current."""
-    sessions = await find_servers(bridge.host, BASE_PORT)
+    sessions = await find_servers(bridge.host, base_port())
     for session in sessions:
         session["current"] = session["port"] == bridge.port
         session["started_here"] = session.get("pid") in _started
@@ -116,7 +120,7 @@ async def start_houdini(
     else:
         command = [str(hython), "-c", _hython_script(hip_file)]
 
-    before = {s.get("pid") for s in await find_servers(bridge.host, BASE_PORT)}
+    before = {s.get("pid") for s in await find_servers(bridge.host, base_port())}
     log = (
         Path(tempfile.gettempdir()) / "fxhoudinimcp" / f"houdini_{time.time_ns() // 1_000_000}.log"
     )
@@ -141,7 +145,9 @@ async def start_houdini(
                 f"Last lines of {log}:\n{_log_tail(log)}"
             )
         # A GUI launcher can hand off to another pid, so any new session counts.
-        new = [s for s in await find_servers(bridge.host, BASE_PORT) if s.get("pid") not in before]
+        new = [
+            s for s in await find_servers(bridge.host, base_port()) if s.get("pid") not in before
+        ]
         if new:
             session = next((s for s in new if s.get("pid") == process.pid), new[0])
             previous = bridge.port

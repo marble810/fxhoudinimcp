@@ -23,6 +23,7 @@ import httpx
 
 # Internal
 from fxhoudinimcp.errors import ConnectionError, HoudiniCommandError
+from fxhoudinimcp.user_settings import configured_port
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +38,7 @@ def _rpc_body(func_name: str, **kwargs: Any) -> dict[str, str]:
 
 
 # Matches the plugin's own search range: a second Houdini moves itself to the
-# next free port, so the client has to look there rather than assume 8100.
+# next free port, so the client has to look there rather than assume the base.
 PORT_SEARCH_RANGE = 16
 
 
@@ -84,10 +85,15 @@ class HoudiniBridge:
     Calls are dispatched by function name inside the JSON-encoded body.
     """
 
-    def __init__(self, host: str = "localhost", port: int = 8100, timeout: float = 60.0):
+    def __init__(
+        self,
+        host: str = "localhost",
+        port: int | None = None,
+        timeout: float = 60.0,
+    ):
         self.host = host
-        self.port = port
-        self.base_url = f"http://{host}:{port}"
+        self.port = configured_port() if port is None else port
+        self.base_url = f"http://{host}:{self.port}"
         self.timeout = timeout
         self._client: httpx.AsyncClient | None = None
 

@@ -9,6 +9,14 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def isolated_user_settings(monkeypatch, tmp_path):
+    """Keep a developer's UI-saved port out of tests."""
+    from fxhoudinimcp import user_settings
+
+    monkeypatch.setattr(user_settings, "user_settings_path", lambda: tmp_path / "settings.json")
+
+
 @pytest.fixture
 def mock_bridge():
     """A mocked HoudiniBridge whose execute() returns a success dict."""

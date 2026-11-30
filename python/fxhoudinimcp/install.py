@@ -280,7 +280,7 @@ def pinned_port_warning(entry: dict | None) -> list[str]:
 
     An explicit HOUDINI_PORT is honoured deliberately by the server: it means
     "this session, not whichever answers first". But it also switches off the
-    scan of 8100-8115, so a second Houdini that moved itself to 8101 becomes
+    scan, so a second Houdini that moved itself to the next port becomes
     unreachable. Worth saying out loud, since the value is usually left over
     from an older config rather than chosen.
     """

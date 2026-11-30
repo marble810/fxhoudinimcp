@@ -27,4 +27,22 @@ async def test_lifespan_yields_before_discovery_finishes(monkeypatch):
         async with server.lifespan(None) as state:
             return state["bridge"].port
 
-    assert await asyncio.wait_for(enter(), timeout=1) == 8100
+    assert await asyncio.wait_for(enter(), timeout=1) == 28100
+
+
+@pytest.mark.asyncio
+async def test_lifespan_uses_the_ui_saved_port(monkeypatch):
+    from fxhoudinimcp import user_settings
+
+    async def no_scan(*args, **kwargs):
+        return []
+
+    user_settings.save_port(29222)
+    monkeypatch.delenv("HOUDINI_PORT", raising=False)
+    monkeypatch.setattr(server, "find_servers", no_scan)
+
+    async def enter():
+        async with server.lifespan(None) as state:
+            return state["bridge"].port
+
+    assert await enter() == 29222

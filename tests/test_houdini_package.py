@@ -78,6 +78,7 @@ class TestPackageJson:
         env = {k: v for entry in json.loads(hp.package_json())["env"] for k, v in entry.items()}
         for key, default in hp.SETTINGS.items():
             assert env[key] == default, key
+        assert env["FXHOUDINIMCP_PORT"] == "28100"
         assert env["FXHOUDINIMCP_AUTO_LAYOUT"] == "0"
 
 

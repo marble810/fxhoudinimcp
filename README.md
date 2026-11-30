@@ -98,7 +98,7 @@ flowchart LR
     end
 
     Client -. "MCP Protocol · stdio" .-> MCP
-    MCP -. "HTTP / JSON · port 8100" .-> Houdini
+    MCP -. "HTTP / JSON · port 28100" .-> Houdini
 
     classDef clientBox fill:#f0f4ff,stroke:#b8c9e8,stroke-width:1px,color:#2d3748,rx:12,ry:12
     classDef mcpBox fill:#eef6f0,stroke:#a8d5b8,stroke-width:1px,color:#2d3748,rx:12,ry:12
@@ -255,7 +255,7 @@ Every tool call is one undo step. Tools leave your selection, viewport camera an
 <!-- --8<-- [start:environment] -->
 | Variable | Default | Read by | Description |
 |----------|---------|---------|-------------|
-| `FXHOUDINIMCP_PORT` | `8100` | Houdini | Port the plugin listens on; a second Houdini takes the next free one |
+| `FXHOUDINIMCP_PORT` | `28100` | Houdini | Base port the plugin listens on; a second Houdini takes the next free one. **MCP > Port Settings...** is the preferred way to change it |
 | `FXHOUDINIMCP_BIND` | `127.0.0.1` | Houdini | Address the plugin binds. See [Security](#security) before widening it |
 | `FXHOUDINIMCP_AUTOSTART` | `1` | Houdini | `0` disables auto-start |
 | `FXHOUDINIMCP_AUTO_LAYOUT` | `0` | both | `1` lets tools re-lay-out a network after changing it. Off, only new nodes are placed |
@@ -264,12 +264,12 @@ Every tool call is one undo step. Tools leave your selection, viewport camera an
 | `FXHOUDINIMCP_TIMEOUT_<COMMAND>` | unset | Houdini | Per-command override: `FXHOUDINIMCP_TIMEOUT_TOPS_COOK_TOP_NODE=900` |
 | `FXHOUDINIMCP_OUTPUT_GRACE` | `2` | Houdini | Seconds a render or cache may take to show its file before it counts as not written |
 | `HOUDINI_HOST` | `localhost` | client | Houdini host |
-| `HOUDINI_PORT` | scan 8100-8115 | client | Pin one Houdini port; switches off the scan |
+| `HOUDINI_PORT` | scan 28100-28115 | client | Pin one Houdini port; switches off the scan. Without it, the client reads the port saved from Houdini's Port Settings dialog and scans from there |
 | `HOUDINI_TIMEOUT` | plugin timeout + 15 | client | Seconds the client waits for a command |
 | `MCP_TRANSPORT` | `stdio` | client | `stdio` or `streamable-http` |
 | `LOG_LEVEL` | `INFO` | client | Logging level |
 
-Houdini-side variables live in the package file `install` wrote, where every one sits at its default. They win over the same variables in your shell; `install` keeps your edits when it runs again. Client-side variables go in your MCP client's config.
+Houdini-side variables live in the package file `install` wrote, where every one sits at its default. They win over the same variables in your shell; `install` keeps your edits when it runs again. Client-side variables go in your MCP client's config. The exception is the port: **MCP > Port Settings...** writes it to the application's user settings, and that UI-saved value wins over `FXHOUDINIMCP_PORT` so the menu can change it without anyone editing JSON. A running Houdini keeps its current port until restart; a server that has not been started yet uses the new port on **MCP > Start Server**.
 <!-- --8<-- [end:environment] -->
 
 <!-- SECURITY -->

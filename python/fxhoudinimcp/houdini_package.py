@@ -28,6 +28,9 @@ import sys
 from collections.abc import Iterable
 from pathlib import Path
 
+# Internal
+from fxhoudinimcp.user_settings import DEFAULT_PORT
+
 PACKAGE_NAME = "fxhoudinimcp.json"
 
 # How to spell this tool in anything somebody might copy. The bare console
@@ -54,13 +57,14 @@ def plugin_path() -> Path:
     return here.parents[1] / "houdini"
 
 
-# Every Houdini-side setting, at its default, so the package file is the one
-# place to read and change them. Houdini applies packages after the shell
-# environment, so a value here wins over the same variable in the shell;
-# hou.putenv at runtime wins over both. PROJECT_ROOT's default is "unset", and
-# the empty string is how the reader spells that.
+# Every Houdini-side setting, at its default, so the package file is a visible
+# starting point. Houdini applies packages after the shell environment, so a
+# value here wins over the same variable in the shell; hou.putenv at runtime
+# wins over both. The port is the exception once changed in Houdini's Port
+# Settings dialog: that UI-saved choice wins because it is newer user intent.
+# PROJECT_ROOT's default is "unset", and the empty string is how the reader spells that.
 SETTINGS: dict[str, str] = {
-    "FXHOUDINIMCP_PORT": "8100",
+    "FXHOUDINIMCP_PORT": str(DEFAULT_PORT),
     "FXHOUDINIMCP_BIND": "127.0.0.1",
     "FXHOUDINIMCP_AUTOSTART": "1",
     "FXHOUDINIMCP_AUTO_LAYOUT": "0",
