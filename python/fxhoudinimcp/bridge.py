@@ -23,6 +23,7 @@ import httpx
 
 # Internal
 from fxhoudinimcp.errors import ConnectionError, HoudiniCommandError
+from fxhoudinimcp.user_settings import configured_port
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +38,7 @@ def _rpc_body(func_name: str, **kwargs: Any) -> dict[str, str]:
 
 
 # Matches the plugin's own search range: a second Houdini moves itself to the
-# next free port, so the client has to look there rather than assume 8100.
+# next free port, so the client has to look there rather than assume the base.
 PORT_SEARCH_RANGE = 16
 
 
@@ -66,7 +67,16 @@ async def find_servers(
             payload = response.json()
         except Exception:
             return None  # nothing there, or not our endpoint
-        if isinstance(payload, dict) and payload.get("status") == "ok":
+        # A bare {"status": "ok"} can be another service; plugin health always
+        # carries the serving process and Houdini version as identity metadata.
+        if (
+            isinstance(payload, dict)
+            and payload.get("status") == "ok"
+            and type(payload.get("pid")) is int
+            and payload["pid"] > 0
+            and isinstance(payload.get("houdini_version"), str)
+            and payload["houdini_version"]
+        ):
             return {**payload, "port": port}
         return None
 
@@ -77,6 +87,26 @@ async def find_servers(
     return [answer for answer in answers if answer is not None]
 
 
+async def find_servers_for_bases(
+    host: str,
+    bases: tuple[int, ...],
+    max_tries: int = PORT_SEARCH_RANGE,
+    timeout: float = 1.0,
+) -> list[dict[str, Any]]:
+    """Probe several base ranges at once, in the order the bases are given."""
+    groups = await asyncio.gather(
+        *(
+            find_servers(host, base, max_tries=max_tries, timeout=timeout)
+            for base in dict.fromkeys(bases)
+        )
+    )
+    found: dict[int, dict[str, Any]] = {}
+    for group in groups:
+        for server in group:
+            found.setdefault(server["port"], server)
+    return list(found.values())
+
+
 class HoudiniBridge:
     """Manages HTTP communication between the MCP server and Houdini's hwebserver.
 
@@ -84,10 +114,15 @@ class HoudiniBridge:
     Calls are dispatched by function name inside the JSON-encoded body.
     """
 
-    def __init__(self, host: str = "localhost", port: int = 8100, timeout: float = 60.0):
+    def __init__(
+        self,
+        host: str = "localhost",
+        port: int | None = None,
+        timeout: float = 60.0,
+    ):
         self.host = host
-        self.port = port
-        self.base_url = f"http://{host}:{port}"
+        self.port = configured_port() if port is None else port
+        self.base_url = f"http://{host}:{self.port}"
         self.timeout = timeout
         self._client: httpx.AsyncClient | None = None
 

@@ -4,7 +4,7 @@
     python tests/integration/gui_session_check.py [--keep]
 
 Connects to the MCP plugin in a live graphical Houdini (HOUDINI_PORT,
-default 8100) through the production HTTP transport — which exercises
+otherwise the UI-saved port or default 28100) through the production HTTP transport — which exercises
 the hdefereval main-thread dispatch path that headless tests cannot
 reach — and verifies the GUI-only surface: status bar, viewport
 control, real screenshots, network-editor capture, OpenGL rendering,
@@ -44,9 +44,11 @@ def record(status: str, name: str, detail: str = "") -> None:
 async def main() -> int:
     from fxhoudinimcp.bridge import HoudiniBridge
     from fxhoudinimcp.errors import FXHoudiniError
+    from fxhoudinimcp.user_settings import configured_port
 
     keep = "--keep" in sys.argv
-    port = int(os.environ.get("HOUDINI_PORT", "8100"))
+    pinned = os.environ.get("HOUDINI_PORT")
+    port = int(pinned) if pinned else configured_port()
     bridge = HoudiniBridge(host="127.0.0.1", port=port)
     out_dir = Path(tempfile.mkdtemp(prefix="fxh_gui_"))
     timings: list[tuple[str, float]] = []

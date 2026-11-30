@@ -10,15 +10,15 @@ import httpx
 import pytest
 
 # Internal
-from fxhoudinimcp.bridge import HoudiniBridge, find_servers
+from fxhoudinimcp.bridge import HoudiniBridge, find_servers, find_servers_for_bases
 from fxhoudinimcp.errors import ConnectionError, HoudiniCommandError
 
 
 class TestHoudiniBridgeInit:
     def test_default_url(self):
         bridge = HoudiniBridge()
-        assert bridge.base_url == "http://localhost:8100"
-        assert bridge._api_url == "http://localhost:8100/api"
+        assert bridge.base_url == "http://localhost:28100"
+        assert bridge._api_url == "http://localhost:28100/api"
 
     def test_custom_host_port(self):
         bridge = HoudiniBridge(host="10.0.0.1", port=9090)
@@ -332,7 +332,7 @@ class TestFindServers:
 
     @pytest.mark.asyncio
     async def test_finds_a_single_server(self):
-        answers = {8100: {"status": "ok", "pid": 11}}
+        answers = {8100: {"status": "ok", "pid": 11, "houdini_version": "22.0"}}
         with patch("httpx.AsyncClient", return_value=self._client(answers)):
             found = await find_servers("localhost", 8100, max_tries=3)
         assert [s["port"] for s in found] == [8100]
@@ -341,20 +341,40 @@ class TestFindServers:
     @pytest.mark.asyncio
     async def test_finds_every_session_lowest_port_first(self):
         answers = {
-            8102: {"status": "ok", "pid": 33},
-            8100: {"status": "ok", "pid": 11},
+            8102: {"status": "ok", "pid": 33, "houdini_version": "22.0"},
+            8100: {"status": "ok", "pid": 11, "houdini_version": "22.0"},
         }
         with patch("httpx.AsyncClient", return_value=self._client(answers)):
             found = await find_servers("localhost", 8100, max_tries=4)
         assert [s["port"] for s in found] == [8100, 8102]
 
     @pytest.mark.asyncio
+    async def test_ignores_a_status_only_endpoint(self):
+        """A bare OK health response is not enough evidence of this plugin."""
+        answers = {8100: {"status": "ok"}}
+        with patch("httpx.AsyncClient", return_value=self._client(answers)):
+            assert await find_servers("localhost", 8100, max_tries=1) == []
+
+    @pytest.mark.asyncio
     async def test_ignores_a_non_plugin_endpoint(self):
         """Something else on the port must not be mistaken for Houdini."""
-        answers = {8100: {"unrelated": "service"}, 8101: {"status": "ok", "pid": 9}}
+        answers = {
+            8100: {"unrelated": "service"},
+            8101: {"status": "ok", "pid": 9, "houdini_version": "22.0"},
+        }
         with patch("httpx.AsyncClient", return_value=self._client(answers)):
             found = await find_servers("localhost", 8100, max_tries=3)
         assert [s["port"] for s in found] == [8101]
+
+    @pytest.mark.asyncio
+    async def test_multiple_bases_keep_the_callers_priority_order(self):
+        answers = {
+            28100: {"status": "ok", "pid": 11, "houdini_version": "22.0"},
+            29222: {"status": "ok", "pid": 22, "houdini_version": "22.0"},
+        }
+        with patch("httpx.AsyncClient", return_value=self._client(answers)):
+            found = await find_servers_for_bases("localhost", (29222, 28100), max_tries=1)
+        assert [s["port"] for s in found] == [29222, 28100]
 
     @pytest.mark.asyncio
     async def test_search_range_matches_the_plugin(self):

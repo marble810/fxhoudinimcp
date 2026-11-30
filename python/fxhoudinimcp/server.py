@@ -24,9 +24,10 @@ from fxhoudinimcp._sdk import Server, build_server, forbid_unknown_arguments, re
 from fxhoudinimcp._version import __version__
 
 # Internal
-from fxhoudinimcp.bridge import HoudiniBridge, find_servers
+from fxhoudinimcp.bridge import HoudiniBridge, find_servers_for_bases
 from fxhoudinimcp.compat import compatibility_warning
 from fxhoudinimcp.node_versions import staleness_warning
+from fxhoudinimcp.user_settings import configured_port, scan_bases
 
 logger = logging.getLogger(__name__)
 
@@ -113,11 +114,11 @@ def current_bridge() -> HoudiniBridge:
 async def _discover(bridge: HoudiniBridge, pinned: bool) -> None:
     """Find the Houdini to talk to, point the bridge at it, and log what it is."""
     if not pinned:
-        # A second Houdini moves itself to the next free port, so assuming 8100
-        # would leave that session unreachable. Only scan when the port was not
+        # A second Houdini moves itself to the next free port, so assuming the
+        # base port would leave that session unreachable. Only scan when the port was not
         # pinned: an explicit HOUDINI_PORT is a deliberate choice, and silently
         # connecting somewhere else would be worse than failing.
-        servers = await find_servers(bridge.host, bridge.port)
+        servers = await find_servers_for_bases(bridge.host, scan_bases())
         if servers:
             port = servers[0]["port"]
             if len(servers) > 1:
@@ -167,7 +168,7 @@ async def lifespan(server: Server):
     """Manage the Houdini bridge connection lifecycle."""
     host = os.getenv("HOUDINI_HOST", "localhost")
     pinned = os.getenv("HOUDINI_PORT")
-    port = int(pinned) if pinned else 8100
+    port = int(pinned) if pinned else configured_port()
 
     # The plugin gives a command FXHOUDINIMCP_TIMEOUT seconds (120 by default)
     # and this client used to give up at a hard-coded 60. A cache launch that
@@ -185,8 +186,8 @@ async def lifespan(server: Server):
     # where a closed localhost port times out instead of refusing. Cline gives
     # up after 3 s and drops every tool (issue #129). So discovery runs beside
     # the handshake instead of before it.
-    # ponytail: a tool called in the first second can still hit 8100 while
-    # Houdini is on 8101+; connect_houdini fixes it, await the task if it bites.
+    # ponytail: a tool called in the first second can still hit the base port
+    # while Houdini is on the next one; connect_houdini fixes it, await the task if it bites.
     discovery = asyncio.ensure_future(_discover(bridge, bool(pinned)))
 
     global _bridge

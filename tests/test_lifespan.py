@@ -4,6 +4,7 @@ from __future__ import annotations
 
 # Built-in
 import asyncio
+from unittest.mock import AsyncMock, MagicMock
 
 # Third-party
 import pytest
@@ -21,10 +22,48 @@ async def test_lifespan_yields_before_discovery_finishes(monkeypatch):
         return []
 
     monkeypatch.delenv("HOUDINI_PORT", raising=False)
-    monkeypatch.setattr(server, "find_servers", slow_scan)
+    monkeypatch.setattr(server, "find_servers_for_bases", slow_scan)
 
     async def enter():
         async with server.lifespan(None) as state:
             return state["bridge"].port
 
-    assert await asyncio.wait_for(enter(), timeout=1) == 8100
+    assert await asyncio.wait_for(enter(), timeout=1) == 28100
+
+
+@pytest.mark.asyncio
+async def test_lifespan_uses_the_ui_saved_port(monkeypatch):
+    from fxhoudinimcp import user_settings
+
+    async def no_scan(*args, **kwargs):
+        return []
+
+    user_settings.save_port(29222)
+    monkeypatch.delenv("HOUDINI_PORT", raising=False)
+    monkeypatch.setattr(server, "find_servers_for_bases", no_scan)
+
+    async def enter():
+        async with server.lifespan(None) as state:
+            return state["bridge"].port
+
+    assert await enter() == 29222
+
+
+@pytest.mark.asyncio
+async def test_discovery_scans_the_range_a_port_change_replaced(monkeypatch):
+    from fxhoudinimcp import user_settings
+
+    seen = []
+
+    async def scan(host, bases, **kwargs):
+        seen.append(bases)
+        return []
+
+    user_settings.save_port(29222, previous_port=28100)
+    monkeypatch.setattr(server, "find_servers_for_bases", scan)
+    bridge = MagicMock(host="localhost", port=29222)
+    bridge.health_check = AsyncMock(side_effect=RuntimeError("nothing serving"))
+
+    await server._discover(bridge, pinned=False)
+
+    assert seen == [(29222, 28100)]

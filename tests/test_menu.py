@@ -26,6 +26,7 @@ _STARTUP_API = {
     "is_running",
     "is_starting",
     "get_port",
+    "configured_port",
     "ensure_running",
 }
 
@@ -61,11 +62,17 @@ def test_expected_items_exist():
         "fxhoudinimcp_start",
         "fxhoudinimcp_stop",
         "fxhoudinimcp_connect",
+        "fxhoudinimcp_port_settings",
         "fxhoudinimcp_status",
     } <= ids
 
 
-def _run_item(item_id: str, port: int = 8100, running: bool = True) -> dict:
+def _run_item(
+    item_id: str,
+    port: int = 28100,
+    running: bool = True,
+    scan_base: int = 28100,
+) -> dict:
     """Execute a menu item against fake hou/startup modules, capturing the dialog.
 
     The menu only ever runs in a GUI Houdini, where hou.ui exists; hython has no
@@ -90,7 +97,9 @@ def _run_item(item_id: str, port: int = 8100, running: bool = True) -> dict:
     hou.severityType = types.SimpleNamespace(Error="error")
 
     startup = types.ModuleType("fxhoudinimcp_server.startup")
+    startup.DEFAULT_PORT = 28100
     startup.get_port = lambda: port
+    startup.configured_port = lambda: scan_base
     startup.is_running = lambda: running
     startup.is_starting = lambda: False
     startup.start = lambda *a, **k: None
@@ -147,14 +156,14 @@ def test_connect_dialog_details_are_expanded_and_explain_the_command():
 
 
 def test_connect_dialog_reports_the_real_port():
-    default = _run_item("fxhoudinimcp_connect", port=8100)
-    moved = _run_item("fxhoudinimcp_connect", port=8103)
+    default = _run_item("fxhoudinimcp_connect", port=28100)
+    moved = _run_item("fxhoudinimcp_connect", port=28103)
 
-    assert "8100" in default["text"]
-    assert "8103" in moved["text"]
+    assert "28100" in default["text"]
+    assert "28103" in moved["text"]
     # A moved port needs explaining, since the client scans and takes the lowest.
-    assert "8103" in moved["details"]
-    assert "HOUDINI_PORT=8103" in moved["details"]
+    assert "28103" in moved["details"]
+    assert "HOUDINI_PORT=28103" in moved["details"]
     assert "HOUDINI_PORT" not in default["details"]
 
 
@@ -181,7 +190,9 @@ def test_connect_dialog_survives_a_broken_clipboard():
     hou = types.ModuleType("hou")
     hou.ui = FakeUI()
     startup = types.ModuleType("fxhoudinimcp_server.startup")
-    startup.get_port = lambda: 8100
+    startup.DEFAULT_PORT = 28100
+    startup.get_port = lambda: 28100
+    startup.configured_port = lambda: 28100
     startup.is_running = lambda: True
     package = types.ModuleType("fxhoudinimcp_server")
     package.startup = startup

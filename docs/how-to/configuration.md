@@ -29,7 +29,7 @@ Houdini reads these, so they go in the package file. A command that times out na
 
 ## Ports and Several Sessions
 
-The plugin takes port 8100, or the next free one when another Houdini holds it. The client scans 8100-8115 and connects to the lowest that answers. `get_houdini_connection_status` lists every session and `connect_houdini(port)` switches. Setting `HOUDINI_PORT` pins one port and switches the scan off. If you change `FXHOUDINIMCP_PORT`, set `HOUDINI_PORT` to match.
+The plugin takes port 28100, or the next free one when another Houdini holds it. **MCP > Port Settings...** changes the base port from inside Houdini and saves it in the application's user settings; no package JSON edit is needed. A running server keeps its current port until Houdini restarts; a server that has not been started yet uses the new port on **MCP > Start Server**. The client reads the same saved port when it starts and scans the sixteen ports from there (28100-28115 by default), connecting to the first that answers. After a change it also scans recent replaced ranges, so sessions still on the old ports remain visible until they restart. `get_houdini_connection_status` lists every session and `connect_houdini(port)` switches. Setting `HOUDINI_PORT` pins one port and switches the scan off.
 
 ## Transport
 

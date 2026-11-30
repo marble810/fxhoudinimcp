@@ -13,8 +13,13 @@ import time
 import urllib.parse
 import urllib.request
 
+# Internal
+from fxhoudinimcp_server import settings
+
+DEFAULT_PORT = settings.DEFAULT_PORT
+
 _server_started = False
-_port = 8100
+_port = settings.DEFAULT_PORT
 
 # True while an auto-start readiness check is still in flight on a worker
 # thread, so a menu click during startup does not start a second server.
@@ -153,7 +158,8 @@ def start(
     been added to the server."
 
     Args:
-        port: Port for hwebserver. Defaults to FXHOUDINIMCP_PORT env var or 8100.
+        port: Port for hwebserver. Defaults to the UI-saved port, then
+            FXHOUDINIMCP_PORT, then settings.DEFAULT_PORT.
         background: Serve on a background thread instead of blocking. Defaults
             to Houdini's own choice, which is True in a UI session and False
             under hython. Pass True from a headless script that needs start()
@@ -172,7 +178,11 @@ def start(
         print("[fxhoudinimcp] Server is still starting")
         return
 
-    base = port or int(os.environ.get("FXHOUDINIMCP_PORT", "8100"))
+    base = (
+        settings.validate_port(port)
+        if port is not None
+        else settings.configured_port("FXHOUDINIMCP_PORT")
+    )
     _port = _pick_free_port(base)
     if _port != base:
         # Say so loudly: the MCP client scans for the port, but anyone who
@@ -311,6 +321,11 @@ def is_running() -> bool:
 def get_port() -> int:
     """Get the port the server is running on."""
     return _port
+
+
+def configured_port() -> int:
+    """The preferred base port before the next-free-port search."""
+    return settings.configured_port("FXHOUDINIMCP_PORT")
 
 
 def is_starting() -> bool:
