@@ -67,7 +67,16 @@ async def find_servers(
             payload = response.json()
         except Exception:
             return None  # nothing there, or not our endpoint
-        if isinstance(payload, dict) and payload.get("status") == "ok":
+        # A bare {"status": "ok"} can be another service; plugin health always
+        # carries the serving process and Houdini version as identity metadata.
+        if (
+            isinstance(payload, dict)
+            and payload.get("status") == "ok"
+            and type(payload.get("pid")) is int
+            and payload["pid"] > 0
+            and isinstance(payload.get("houdini_version"), str)
+            and payload["houdini_version"]
+        ):
             return {**payload, "port": port}
         return None
 
