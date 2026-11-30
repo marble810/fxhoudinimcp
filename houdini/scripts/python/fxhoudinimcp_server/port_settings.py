@@ -43,6 +43,7 @@ class PortSettingsDialog(QtWidgets.QDialog):
         self.setMinimumWidth(430)
 
         configured = settings.configured_port("FXHOUDINIMCP_PORT")
+        self.configured_port = configured
         running = startup.is_running()
         current = startup.get_port()
 
@@ -56,8 +57,8 @@ class PortSettingsDialog(QtWidgets.QDialog):
         effect = (
             "A running server keeps its current port; restart Houdini to move it. "
             "If the server has not been started in this session, MCP > Start Server "
-            "uses the saved port immediately. MCP clients read the same saved setting "
-            "when they next start."
+            "uses the saved port immediately. MCP clients scan the new range "
+            "and recent replaced ranges while older sessions are still running."
         )
 
         form = QtWidgets.QFormLayout()
@@ -82,7 +83,7 @@ class PortSettingsDialog(QtWidgets.QDialog):
 
     def save_and_close(self) -> None:
         """Persist the port and make later start() calls in this process use it."""
-        port = settings.save_port(self.port_spin.value())
+        port = settings.save_port(self.port_spin.value(), previous_port=self.configured_port)
         os.environ["FXHOUDINIMCP_PORT"] = str(port)
         with contextlib.suppress(Exception):
             hou.putenv("FXHOUDINIMCP_PORT", str(port))
@@ -95,8 +96,8 @@ class PortSettingsDialog(QtWidgets.QDialog):
             hou.ui.displayMessage(
                 f"Port {port} saved.\n\n"
                 f"This Houdini session is still serving on port {current}. "
-                "Restart Houdini to serve on the new port. MCP clients read "
-                "the saved port when they next start.",
+                "Restart Houdini to serve on the new port. MCP clients scan "
+                "recent replaced ranges too, so this session remains visible until then.",
                 title="FXHoudini-MCP Port Settings",
             )
         elif running:

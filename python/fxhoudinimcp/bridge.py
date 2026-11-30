@@ -78,6 +78,26 @@ async def find_servers(
     return [answer for answer in answers if answer is not None]
 
 
+async def find_servers_for_bases(
+    host: str,
+    bases: tuple[int, ...],
+    max_tries: int = PORT_SEARCH_RANGE,
+    timeout: float = 1.0,
+) -> list[dict[str, Any]]:
+    """Probe several base ranges at once, in the order the bases are given."""
+    groups = await asyncio.gather(
+        *(
+            find_servers(host, base, max_tries=max_tries, timeout=timeout)
+            for base in dict.fromkeys(bases)
+        )
+    )
+    found: dict[int, dict[str, Any]] = {}
+    for group in groups:
+        for server in group:
+            found.setdefault(server["port"], server)
+    return list(found.values())
+
+
 class HoudiniBridge:
     """Manages HTTP communication between the MCP server and Houdini's hwebserver.
 

@@ -10,7 +10,7 @@ import httpx
 import pytest
 
 # Internal
-from fxhoudinimcp.bridge import HoudiniBridge, find_servers
+from fxhoudinimcp.bridge import HoudiniBridge, find_servers, find_servers_for_bases
 from fxhoudinimcp.errors import ConnectionError, HoudiniCommandError
 
 
@@ -355,6 +355,16 @@ class TestFindServers:
         with patch("httpx.AsyncClient", return_value=self._client(answers)):
             found = await find_servers("localhost", 8100, max_tries=3)
         assert [s["port"] for s in found] == [8101]
+
+    @pytest.mark.asyncio
+    async def test_multiple_bases_keep_the_callers_priority_order(self):
+        answers = {
+            28100: {"status": "ok", "pid": 11},
+            29222: {"status": "ok", "pid": 22},
+        }
+        with patch("httpx.AsyncClient", return_value=self._client(answers)):
+            found = await find_servers_for_bases("localhost", (29222, 28100), max_tries=1)
+        assert [s["port"] for s in found] == [29222, 28100]
 
     @pytest.mark.asyncio
     async def test_search_range_matches_the_plugin(self):

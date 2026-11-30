@@ -264,12 +264,12 @@ Every tool call is one undo step. Tools leave your selection, viewport camera an
 | `FXHOUDINIMCP_TIMEOUT_<COMMAND>` | unset | Houdini | Per-command override: `FXHOUDINIMCP_TIMEOUT_TOPS_COOK_TOP_NODE=900` |
 | `FXHOUDINIMCP_OUTPUT_GRACE` | `2` | Houdini | Seconds a render or cache may take to show its file before it counts as not written |
 | `HOUDINI_HOST` | `localhost` | client | Houdini host |
-| `HOUDINI_PORT` | scan 28100-28115 | client | Pin one Houdini port; switches off the scan. Without it, the client reads the port saved from Houdini's Port Settings dialog and scans from there |
+| `HOUDINI_PORT` | scan 28100-28115 | client | Pin one Houdini port; switches off the scan. Without it, the client reads the port saved from Houdini's Port Settings dialog and scans from there, while keeping recent replaced ranges visible during the transition |
 | `HOUDINI_TIMEOUT` | plugin timeout + 15 | client | Seconds the client waits for a command |
 | `MCP_TRANSPORT` | `stdio` | client | `stdio` or `streamable-http` |
 | `LOG_LEVEL` | `INFO` | client | Logging level |
 
-Houdini-side variables live in the package file `install` wrote, where every one sits at its default. They win over the same variables in your shell; `install` keeps your edits when it runs again. Client-side variables go in your MCP client's config. The exception is the port: **MCP > Port Settings...** writes it to the application's user settings, and that UI-saved value wins over `FXHOUDINIMCP_PORT` so the menu can change it without anyone editing JSON. A running Houdini keeps its current port until restart; a server that has not been started yet uses the new port on **MCP > Start Server**.
+Houdini-side variables live in the package file `install` wrote, where every one sits at its default. They win over the same variables in your shell; `install` keeps your edits when it runs again. Client-side variables go in your MCP client's config. The exception is the port: **MCP > Port Settings...** writes it to the application's user settings, and that UI-saved value wins over `FXHOUDINIMCP_PORT` so the menu can change it without anyone editing JSON. A running Houdini keeps its current port until restart; a server that has not been started yet uses the new port on **MCP > Start Server**. The client scans the new range and recent replaced ranges, so sessions still on the old ports remain visible. Reinstalling also migrates a package file left at the old generated default `8100` to `28100`.
 <!-- --8<-- [end:environment] -->
 
 <!-- SECURITY -->

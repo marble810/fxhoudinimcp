@@ -24,10 +24,10 @@ from fxhoudinimcp._sdk import Server, build_server, forbid_unknown_arguments, re
 from fxhoudinimcp._version import __version__
 
 # Internal
-from fxhoudinimcp.bridge import HoudiniBridge, find_servers
+from fxhoudinimcp.bridge import HoudiniBridge, find_servers_for_bases
 from fxhoudinimcp.compat import compatibility_warning
 from fxhoudinimcp.node_versions import staleness_warning
-from fxhoudinimcp.user_settings import configured_port
+from fxhoudinimcp.user_settings import configured_port, scan_bases
 
 logger = logging.getLogger(__name__)
 
@@ -118,7 +118,7 @@ async def _discover(bridge: HoudiniBridge, pinned: bool) -> None:
         # base port would leave that session unreachable. Only scan when the port was not
         # pinned: an explicit HOUDINI_PORT is a deliberate choice, and silently
         # connecting somewhere else would be worse than failing.
-        servers = await find_servers(bridge.host, bridge.port)
+        servers = await find_servers_for_bases(bridge.host, scan_bases())
         if servers:
             port = servers[0]["port"]
             if len(servers) > 1:

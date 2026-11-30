@@ -22,11 +22,11 @@ from typing import Any
 from fxhoudinimcp._sdk import Context
 
 # Internal
-from fxhoudinimcp.bridge import find_servers
+from fxhoudinimcp.bridge import find_servers, find_servers_for_bases
 from fxhoudinimcp.houdini_discovery import find_hython
 from fxhoudinimcp.houdini_package import plugin_path
 from fxhoudinimcp.server import _get_bridge, mcp
-from fxhoudinimcp.user_settings import configured_port
+from fxhoudinimcp.user_settings import configured_port, scan_bases
 
 
 def base_port() -> int:
@@ -40,7 +40,7 @@ _started: dict[int, tuple[subprocess.Popen, int, int]] = {}
 
 async def list_sessions(bridge) -> list[dict[str, Any]]:
     """Every Houdini serving the plugin, the one this server talks to marked current."""
-    sessions = await find_servers(bridge.host, base_port())
+    sessions = await find_servers_for_bases(bridge.host, scan_bases())
     for session in sessions:
         session["current"] = session["port"] == bridge.port
         session["started_here"] = session.get("pid") in _started
@@ -120,7 +120,8 @@ async def start_houdini(
     else:
         command = [str(hython), "-c", _hython_script(hip_file)]
 
-    before = {s.get("pid") for s in await find_servers(bridge.host, base_port())}
+    bases = scan_bases()
+    before = {s.get("pid") for s in await find_servers_for_bases(bridge.host, bases)}
     log = (
         Path(tempfile.gettempdir()) / "fxhoudinimcp" / f"houdini_{time.time_ns() // 1_000_000}.log"
     )
@@ -146,7 +147,9 @@ async def start_houdini(
             )
         # A GUI launcher can hand off to another pid, so any new session counts.
         new = [
-            s for s in await find_servers(bridge.host, base_port()) if s.get("pid") not in before
+            s
+            for s in await find_servers_for_bases(bridge.host, bases)
+            if s.get("pid") not in before
         ]
         if new:
             session = next((s for s in new if s.get("pid") == process.pid), new[0])

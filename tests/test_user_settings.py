@@ -23,6 +23,28 @@ def test_saved_port_is_read_back_and_used_by_the_bridge():
     assert HoudiniBridge().port == 29222
 
 
+def test_previous_scan_base_is_kept_across_a_port_change():
+    user_settings.save_port(29222, previous_port=28100)
+
+    assert user_settings.read_previous_ports() == (28100,)
+    assert user_settings.scan_bases() == (29222, 28100)
+
+
+def test_previous_scan_bases_survive_saving_an_unchanged_port():
+    user_settings.save_port(29222, previous_port=28100)
+    user_settings.save_port(29222, previous_port=29222)
+
+    assert user_settings.read_previous_ports() == (28100,)
+    assert user_settings.scan_bases() == (29222, 28100)
+
+
+def test_repeated_port_changes_keep_the_recent_scan_bases():
+    user_settings.save_port(29222, previous_port=28100)
+    user_settings.save_port(29333, previous_port=29222)
+
+    assert user_settings.scan_bases() == (29333, 29222, 28100)
+
+
 def test_invalid_saved_port_is_ignored():
     user_settings.user_settings_path().parent.mkdir(parents=True, exist_ok=True)
     user_settings.user_settings_path().write_text('{"port": 8100.5}', encoding="utf-8")
