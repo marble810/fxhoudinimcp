@@ -99,6 +99,18 @@ class TestRewriteKeepsCustomValues:
         assert env["FXHOUDINIMCP_AUTO_LAYOUT"] == "0"  # untouched settings stay at default
         assert env["MY_STUDIO_FLAG"] == "yes"  # extras the user added are kept
 
+    def test_the_legacy_default_port_is_migrated_on_reinstall(self, tmp_path):
+        first = hp.write_package(tmp_path, tmp_path / "old_plugin")
+        data = json.loads(first.read_text(encoding="utf-8"))
+        for entry in data["env"]:
+            if "FXHOUDINIMCP_PORT" in entry:
+                entry["FXHOUDINIMCP_PORT"] = "8100"
+        first.write_text(json.dumps(data, indent=4), encoding="utf-8")
+
+        second = hp.write_package(tmp_path, tmp_path / "new_plugin")
+        env = {k: v for entry in json.loads(second.read_text())["env"] for k, v in entry.items()}
+        assert env["FXHOUDINIMCP_PORT"] == "28100"
+
     def test_a_corrupt_file_is_replaced_not_fatal(self, tmp_path):
         (tmp_path / hp.PACKAGE_NAME).write_text("{ not json", encoding="utf-8")
         written = hp.write_package(tmp_path, tmp_path / "plug")

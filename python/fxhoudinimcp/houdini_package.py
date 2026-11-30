@@ -29,7 +29,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 # Internal
-from fxhoudinimcp.user_settings import DEFAULT_PORT
+from fxhoudinimcp.user_settings import DEFAULT_PORT, LEGACY_DEFAULT_PORT
 
 PACKAGE_NAME = "fxhoudinimcp.json"
 
@@ -62,6 +62,9 @@ def plugin_path() -> Path:
 # value here wins over the same variable in the shell; hou.putenv at runtime
 # wins over both. The port is the exception once changed in Houdini's Port
 # Settings dialog: that UI-saved choice wins because it is newer user intent.
+# A preserved 8100 is treated as the old generated default, not a deliberate
+# custom value, so upgrades move existing package files to the replacement
+# default; anyone who truly wants 8100 can choose it in the Port Settings UI.
 # PROJECT_ROOT's default is "unset", and the empty string is how the reader spells that.
 SETTINGS: dict[str, str] = {
     "FXHOUDINIMCP_PORT": str(DEFAULT_PORT),
@@ -79,7 +82,8 @@ def existing_env(target: Path) -> dict[str, str]:
 
     Read so a rewrite keeps what the user changed: ``install`` runs again after
     every Python move, and resetting a tuned port or sandbox each time would
-    make the file useless as a place to configure anything.
+    make the file useless as a place to configure anything. The one exception
+    is a port still at the old generated default 8100, which upgrades migrate.
     """
     try:
         data = json.loads(target.read_text(encoding="utf-8-sig"))
@@ -99,7 +103,8 @@ def package_json(path: Path | None = None, existing: dict[str, str] | None = Non
 
     Carries every setting in SETTINGS at its default, except where *existing*
     (the current file's values) says otherwise: those are kept, and so is any
-    extra variable the user added. Only the plugin path is always refreshed.
+    extra variable the user added. A preserved legacy default port is migrated.
+    Only the plugin path is always refreshed.
 
     Forward slashes on every platform: Houdini accepts them, and backslashes in
     JSON need escaping, which is a common way to break this file by hand.
@@ -109,7 +114,10 @@ def package_json(path: Path | None = None, existing: dict[str, str] | None = Non
     kept.pop("FXHOUDINIMCP", None)
     env: list[dict[str, str]] = [{"FXHOUDINIMCP": target}]
     for key, default in SETTINGS.items():
-        env.append({key: kept.pop(key, default)})
+        value = kept.pop(key, default)
+        if key == "FXHOUDINIMCP_PORT" and value == str(LEGACY_DEFAULT_PORT):
+            value = default
+        env.append({key: value})
     env.extend({key: value} for key, value in kept.items())
     return json.dumps({"env": env, "path": "$FXHOUDINIMCP"}, indent=4) + "\n"
 
